@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="format-detection" content="telephone=no,email=no,address=no" />
+  <meta name="theme-color" content="#2f5bea" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="x5-fullscreen" content="true" />
+  <meta name="x5-page-mode" content="app" />
+  <title>钉我进销存</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop stop-color='%233576f8'/%3E%3Cstop offset='1' stop-color='%236a3ce6'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='64' height='64' rx='15' fill='url(%23g)'/%3E%3Cpath fill='white' fill-rule='evenodd' d='M17 13h11a19 19 0 0 1 0 38H17V13zm8 7v24h3a12 12 0 0 0 0-24h-3z'/%3E%3Ccircle cx='50' cy='15' r='4.5' fill='%235ce8c9'/%3E%3C/svg%3E" />
+  <link rel="stylesheet" href="/css/app.css" />
+</head>
+<body>
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <defs>
+      <symbol id="i-grid" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></symbol>
+      <symbol id="i-cart" viewBox="0 0 24 24"><path d="M3 4h2l2.4 11.2a2 2 0 0 0 2 1.6h7.7a2 2 0 0 0 2-1.6L21 8H6"/><circle cx="10" cy="20" r="1.4"/><circle cx="18" cy="20" r="1.4"/></symbol>
+      <symbol id="i-truck" viewBox="0 0 24 24"><path d="M3 6h10v10H3zM13 10h4l4 4v2h-8z"/><circle cx="7" cy="18" r="1.7"/><circle cx="17.5" cy="18" r="1.7"/></symbol>
+      <symbol id="i-wallet" viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="13" rx="2.5"/><path d="M3 10h18M16 14h2"/></symbol>
+      <symbol id="i-receipt" viewBox="0 0 24 24"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6"/></symbol>
+      <symbol id="i-box" viewBox="0 0 24 24"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M4 7.5l8 4.5 8-4.5M12 12v9"/></symbol>
+      <symbol id="i-users" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.2"/><path d="M3.5 20c0-3.2 2.5-5.5 5.5-5.5s5.5 2.3 5.5 5.5"/><circle cx="17" cy="9" r="2.3"/><path d="M16 14.8c2.6.3 4.5 2.4 4.5 5.2"/></symbol>
+      <symbol id="i-chat" viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4z"/><path d="M8 9h8M8 12.5h5"/></symbol>
+      <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+      <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></symbol>
+      <symbol id="i-bell" viewBox="0 0 24 24"><path d="M6 9a6 6 0 0 1 12 0c0 5 2 6 2 6H4s2-1 2-6"/><path d="M10 20a2.2 2.2 0 0 0 4 0"/></symbol>
+      <symbol id="i-arrow-up" viewBox="0 0 24 24"><path d="M12 19V5M5 12l7-7 7 7"/></symbol>
+      <symbol id="i-arrow-down" viewBox="0 0 24 24"><path d="M12 5v14M5 12l7 7 7-7"/></symbol>
+      <symbol id="i-arrow-right" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></symbol>
+      <symbol id="i-close" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+      <symbol id="i-check" viewBox="0 0 24 24"><path d="M4 12.5l5 5L20 6.5"/></symbol>
+      <symbol id="i-send" viewBox="0 0 24 24"><path d="M4 12l16-8-5 16-3.2-6.2z"/><path d="M11.8 13.8L20 4"/></symbol>
+      <symbol id="i-spark" viewBox="0 0 24 24"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/><path d="M18.5 15l.8 2.2 2.2.8-2.2.8-.8 2.2-.8-2.2-2.2-.8 2.2-.8z"/></symbol>
+      <symbol id="i-more" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.4"/><circle cx="12" cy="12" r="1.4"/><circle cx="19" cy="12" r="1.4"/></symbol>
+      <symbol id="i-edit" viewBox="0 0 24 24"><path d="M4 20h4l11-11-4-4L4 16z"/><path d="M13.5 5.5l4 4"/></symbol>
+      <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/><path d="M10 11v5M14 11v5"/></symbol>
+      <symbol id="i-doc" viewBox="0 0 24 24"><path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4M9 12h6M9 16h6"/></symbol>
+      <symbol id="i-settings" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1-2.8 2.8-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.6v.2h-4v-.2a1.7 1.7 0 0 0-1-1.6 1.7 1.7 0 0 0-2.0.0l-.1.1L4.2 17l.1-.1a1.7 1.7 0 0 0 .3-1.9 1.7 1.7 0 0 0-1.6-1H2.8v-4H3a1.7 1.7 0 0 0 1.6-1 1.7 1.7 0 0 0-.3-1.9L4.2 7 7 4.2l.1.1A1.7 1.7 0 0 0 9 4.6a1.7 1.7 0 0 0 1-1.6v-.2h4V3a1.7 1.7 0 0 0 1 1.6 1.7 1.7 0 0 0 1.9-.3l.1-.1L19.8 7l-.1.1a1.7 1.7 0 0 0-.3 1.9 1.7 1.7 0 0 0 1.6 1h.2v4H21a1.7 1.7 0 0 0-1.6 1z"/></symbol>
+      <symbol id="i-upload" viewBox="0 0 24 24"><path d="M12 16V4M7.5 8.5 12 4l4.5 4.5"/><path d="M4 16v4h16v-4"/></symbol>
+      <symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></symbol>
+      <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-2.3 6.7"/><path d="M20 4v7h-7"/></symbol>
+      <symbol id="i-lock" viewBox="0 0 24 24"><rect x="4.5" y="10" width="15" height="10" rx="2.2"/><path d="M8 10V7.5a4 4 0 0 1 8 0V10"/><circle cx="12" cy="15" r="1.3"/></symbol>
+      <symbol id="i-logout" viewBox="0 0 24 24"><path d="M10 4H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h4"/><path d="M15 16l4-4-4-4M19 12H9"/></symbol>
+      <symbol id="i-wechat" viewBox="0 0 24 24"><path d="M9.4 4C5.8 4 3 6.4 3 9.4c0 1.7.9 3.2 2.4 4.2L4.9 16l2.5-1.2c.6.2 1.3.3 2 .3 3.6 0 6.4-2.4 6.4-5.4S13 4 9.4 4z"/><path d="M15.4 9.2c3 0 5.6 2 5.6 4.6 0 1.5-.8 2.8-2.1 3.7l.4 2-2.2-1c-.5.1-1.1.2-1.7.2-3 0-5.6-2.1-5.6-4.7 0-.2 0-.5.1-.7"/></symbol>
+      <symbol id="i-mail" viewBox="0 0 24 24"><rect x="3" y="5.5" width="18" height="13" rx="2.4"/><path d="M3.8 7l7.3 5.4a1.6 1.6 0 0 0 1.8 0L20.2 7"/></symbol>
+      <symbol id="i-phone" viewBox="0 0 24 24"><path d="M7 3h3l1.6 4.2-2 1.6a11 11 0 0 0 5.6 5.6l1.6-2L21 14v3a3 3 0 0 1-3.3 3A15.5 15.5 0 0 1 4 6.3 3 3 0 0 1 7 3z"/></symbol>
+      <symbol id="i-qr" viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="7" height="7" rx="1"/><rect x="13.5" y="3.5" width="7" height="7" rx="1"/><rect x="3.5" y="13.5" width="7" height="7" rx="1"/><path d="M14 14h3v3h-3zM20.5 14v.01M20.5 20.5v.01M14 20.5v.01"/></symbol>
+    </defs>
+  </svg>
+
+  <div class="app-shell">
+    <aside class="sidebar" id="sidebar">
+      <div class="brand">
+        <div class="brand-mark"><svg viewBox="0 0 64 64" aria-hidden="true"><path d="M12 44l12-28 7 16 6-8 15 20" fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+        <div class="brand-text"><strong>钉我进销存</strong><span>DINGWO ERP</span></div>
+      </div>
+      <nav class="nav" id="nav">
+        <div class="nav-label">工作台</div>
+        <a class="nav-item" href="#/dashboard" data-view="dashboard"><svg class="icon"><use href="#i-grid"/></svg><span>经营概览</span></a>
+        <a class="nav-item" href="#/chat" data-view="chat"><svg class="icon"><use href="#i-spark"/></svg><span>AI 对话助手</span><em class="nav-tag">NEW</em></a>
+        <div class="nav-label">业务单据</div>
+        <a class="nav-item" href="#/purchases" data-view="purchases"><svg class="icon"><use href="#i-cart"/></svg><span>进货单</span><i class="nav-count" data-count="purchases"></i></a>
+        <a class="nav-item" href="#/sales" data-view="sales"><svg class="icon"><use href="#i-truck"/></svg><span>出货单</span><i class="nav-count" data-count="sales"></i></a>
+        <div class="nav-label">资金与票据</div>
+        <a class="nav-item" href="#/receipts" data-view="receipts"><svg class="icon"><use href="#i-wallet"/></svg><span>收款单</span></a>
+        <a class="nav-item" href="#/payments" data-view="payments"><svg class="icon"><use href="#i-wallet"/></svg><span>付款单</span></a>
+        <a class="nav-item" href="#/invoices" data-view="invoices"><svg class="icon"><use href="#i-receipt"/></svg><span>发票管理</span></a>
+        <a class="nav-item" href="#/serviceSettlements" data-view="serviceSettlements"><svg class="icon"><use href="#i-wallet"/></svg><span>服务费结算</span></a>
+        <a class="nav-item" href="#/monthSettlements" data-view="monthSettlements"><svg class="icon"><use href="#i-receipt"/></svg><span>月度结账</span><i class="nav-count danger" data-count="pendingSettle"></i></a>
+        <div class="nav-label">基础资料</div>
+        <a class="nav-item" href="#/items" data-view="items"><svg class="icon"><use href="#i-box"/></svg><span>商品与库存</span><i class="nav-count danger" data-count="lowstock"></i></a>
+        <a class="nav-item" href="#/partners" data-view="partners"><svg class="icon"><use href="#i-users"/></svg><span>往来单位</span></a>
+        <div class="nav-label">系统</div>
+        <div class="nav-group" id="settingsGroup">
+          <a class="nav-item nav-parent" href="#/settings/company" data-view="settings" data-action="settings-nav">
+            <svg class="icon"><use href="#i-settings"/></svg><span>系统设置</span>
+            <span class="nav-caret-btn" data-action="toggle-settings-nav" title="展开 / 收起"><svg class="icon nav-caret"><use href="#i-arrow-down"/></svg></span>
+          </a>
+          <div class="nav-sub" id="navSub">
+            <a class="nav-sub-item" href="#/settings/company" data-sub="company"><span class="dot"></span>公司信息</a>
+            <a class="nav-sub-item" href="#/settings/funds" data-sub="funds"><span class="dot"></span>资金账户</a>
+            <a class="nav-sub-item" href="#/settings/warehouse" data-sub="warehouse"><span class="dot"></span>仓库管理</a>
+            <a class="nav-sub-item" href="#/settings/contract" data-sub="contract"><span class="dot"></span>合同模板</a>
+            <a class="nav-sub-item" href="#/settings/ai" data-sub="ai"><span class="dot"></span>AI 模型</a>
+            <a class="nav-sub-item" href="#/settings/wecom" data-sub="wecom"><span class="dot"></span>机器人接入</a>
+            <a class="nav-sub-item" href="#/settings/backup" data-sub="backup"><span class="dot"></span>数据备份与恢复</a>
+            <a class="nav-sub-item" href="#/settings/security" data-sub="security"><span class="dot"></span>账号与安全</a>
+            <a class="nav-sub-item" href="#/settings/contact" data-sub="contact"><span class="dot"></span>问题与建议</a>
+          </div>
+        </div>
+      </nav>
+      <div class="sidebar-foot">
+        <div class="team-strip" id="teamStrip"></div>
+        <button class="ai-card" data-action="open-chat">
+          <span class="ai-orb"><svg class="icon"><use href="#i-spark"/></svg></span>
+          <span><strong>用一句话开单</strong><small>试试「新增客户…」</small></span>
+          <svg class="icon arrow"><use href="#i-arrow-right"/></svg>
+        </button>
+        <div class="version" id="versionLine">正在读取版本…</div>
+      </div>
+    </aside>
+
+    <div class="main-shell">
+      <header class="topbar">
+        <button class="icon-btn menu-btn" data-action="toggle-sidebar" title="展开菜单"><svg class="icon"><use href="#i-menu"/></svg></button>
+        <div class="crumb"><span id="crumbRoot">工作台</span><b>/</b><strong id="crumbPage">经营概览</strong></div>
+        <div class="company-chip" title="">
+          <span class="company-mark">钉</span>
+          <span id="companyName">正在加载…</span>
+        </div>
+        <div class="topbar-spacer"></div>
+        <button class="icon-btn" data-action="open-import" data-kind="partners" title="一键录入"><svg class="icon"><use href="#i-upload"/></svg></button>
+        <div class="today-chip"><span class="dot"></span><span id="todayText"></span></div>
+        <button class="icon-btn" data-action="open-chat" title="AI 对话助手"><svg class="icon"><use href="#i-chat"/></svg><i class="pulse"></i></button>
+        <button class="icon-btn" data-action="show-todos" title="待办提醒"><svg class="icon"><use href="#i-bell"/></svg><i class="badge-dot" id="todoDot"></i></button>
+        <div class="user-area">
+          <button class="user-chip" id="userMenuBtn" type="button" data-action="toggle-user-menu" title="账号菜单" aria-haspopup="true" aria-expanded="false">
+            <div class="avatar">·</div>
+            <div class="user-meta"><strong id="userName">正在加载…</strong><span id="userRole">操作人</span></div>
+            <svg class="icon user-caret"><use href="#i-arrow-down"/></svg>
+          </button>
+          <div class="user-menu" id="userMenu" hidden>
+            <div class="user-menu-head"><strong id="userMenuName">操作人</strong><span>账号与会话</span></div>
+            <button type="button" data-action="lock-screen"><svg class="icon"><use href="#i-lock"/></svg><span><b>临时锁定账户</b><small>页面保持不动，输入密码返回</small></span></button>
+            <button type="button" data-action="logout"><svg class="icon"><use href="#i-logout"/></svg><span><b>退出登录</b><small>重新登录后回到初始页面</small></span></button>
+          </div>
+        </div>
+      </header>
+      <div class="tabbar" id="tabbar" role="tablist" aria-label="页面标签"></div>
+      <main class="content" id="app"></main>
+      <div class="tab-form-host" id="tabFormHost" aria-label="标签页表单"></div>
+    </div>
+  </div>
+
+  <div class="sidebar-scrim" data-action="toggle-sidebar"></div>
+
+  <aside class="chat-panel" id="chatPanel" aria-label="AI 对话助手">
+    <header class="chat-head">
+      <div class="chat-title">
+        <span class="ai-orb"><svg class="icon"><use href="#i-spark"/></svg></span>
+        <div><strong>钉我 AI 助手</strong><span>对话式进销存 · 回复标注来源</span></div>
+      </div>
+      <button class="icon-btn" data-action="close-chat" title="关闭"><svg class="icon"><use href="#i-close"/></svg></button>
+    </header>
+    <div id="chatSetupBanner"></div>
+    <div class="chat-body" id="chatBody"></div>
+    <div class="chat-suggest" id="chatSuggest"></div>
+    <form class="chat-composer" id="chatForm">
+      <textarea id="chatInput" rows="1" placeholder="例如：新增客户：宁波启明智能，联系人 王工"></textarea>
+      <button type="submit" class="send-btn" title="发送"><svg class="icon"><use href="#i-send"/></svg></button>
+    </form>
+    <div class="chat-foot">Enter 发送 · Shift + Enter 换行 · 回复标注本地/AI · 写操作需二次确认</div>
+  </aside>
+  <div class="chat-scrim" data-action="close-chat"></div>
+
+  <div class="edition-badge" id="editionBadge" aria-label="版本标识"><span class="eb-dot"></span><b>单机版</b><span>v2.3.0</span></div>
+
+  <div class="modal-root" id="modalRoot"></div>
+  <div class="toast-root" id="toastRoot"></div>
+  <div class="gate-root" id="gateRoot" hidden></div>
+  <div class="lock-root" id="lockRoot" hidden></div>
+
+  <script src="/js/vendor/html2canvas.min.js" defer></script>
+  <script src="/js/vendor/jspdf.umd.min.js" defer></script>
+  <script src="/js/pinyin.js" defer></script>
+  <script src="/js/app.js" defer></script>
+</body>
+</html>

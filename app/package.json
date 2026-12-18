@@ -1,0 +1,16 @@
+{
+  "name": "dingwo-erp",
+  "version": "2.4.2",
+  "release": "云端版 / 单机版",
+  "versionLabel": "v2.3.13",
+  "private": true,
+  "description": "钉我进销存 · 进销存与对话式数据操作",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node server.js"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}
