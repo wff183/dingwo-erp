@@ -941,7 +941,9 @@
     if (!tab || !tab.state) return;
     state.view = tab.view;
     state.settingsSection = tab.settingsSection || 'company';
-    state.filters = JSON.parse(JSON.stringify(tab.state.filters || state.filters));
+    // v2.4.3：切换/重进标签时筛选恢复默认（含日期），未筛选即显示全部数据。
+    // 不再沿用 tab.state.filters 里保存的旧筛选；KPI 跳转的预设由 openMetricList 在 applyTab 之后补设。
+    state.filters = JSON.parse(JSON.stringify(DEFAULT_FILTERS));
     state.page = { ...(tab.state.page || {}) };
     state.sort = { ...(tab.state.sort || {}) };
     state.expandedDocs = new Set(tab.state.expandedDocs || []);
@@ -966,7 +968,8 @@
       hash: hash || hashFor(view, section),
       title: tabTitle(view, section),
       state: {
-        filters: JSON.parse(JSON.stringify(state.filters)),
+        // v2.4.3：新标签一律用默认筛选，不继承当前标签的筛选/日期范围
+        filters: JSON.parse(JSON.stringify(DEFAULT_FILTERS)),
         page: {}, sort: {}, expandedDocs: [], trendRange: state.trendRange,
       },
       scrollTop: 0,
@@ -1010,6 +1013,8 @@
   async function syncTabFromHashTo(view, section) {
     let tab = findTab(view, section);
     if (!tab) tab = newTab(view, section);
+    // v2.4.3：进入列表（含跳转到的就是当前标签）时筛选恢复默认，全部数据显示
+    state.filters = JSON.parse(JSON.stringify(DEFAULT_FILTERS));
     await switchTab(tab.id);
   }
 
@@ -1513,9 +1518,12 @@
     const cfg = metricDetail(metric, tabKey);
     if (!cfg.view) return toast('暂不支持跳转该列表', 'error');
     closeModal();
-    if (state.filters[cfg.view]) Object.assign(state.filters[cfg.view], cfg.preset || {});
     state.page[cfg.view] = 1;
-    syncTabFromHashTo(cfg.view, cfg.section);
+    // v2.4.3：applyTab / syncTabFromHashTo 会把筛选重置为默认，KPI 预设需在跳转完成后再应用
+    syncTabFromHashTo(cfg.view, cfg.section).then(() => {
+      if (state.filters[cfg.view] && cfg.preset) Object.assign(state.filters[cfg.view], cfg.preset);
+      render();
+    });
   }
 
   function openMetricDoc(kind, id) {
@@ -11326,7 +11334,13 @@
         await deleteWarehouseFlow(el.dataset.id);
         break;
       case 'tab-switch':
-        await switchTab(el.dataset.id);
+        // v2.4.3：重进当前标签也恢复默认筛选（含日期），显示全部数据
+        if (el.dataset.id === state.activeTabId) {
+          state.filters = JSON.parse(JSON.stringify(DEFAULT_FILTERS));
+          render();
+        } else {
+          await switchTab(el.dataset.id);
+        }
         break;
       case 'tab-close':
         await closeTab(el.dataset.id);
