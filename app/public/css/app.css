@@ -1457,7 +1457,7 @@ body.gated { background: #eef1f9; }
 .col-check { width: 34px; text-align: center; padding-left: 12px !important; padding-right: 0 !important; }
 .col-check input { width: 16px; height: 16px; cursor: pointer; accent-color: var(--primary); }
 .bulk-bar {
-  display: flex; align-items: center; gap: 12px; margin: 12px 0 0;
+  display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; margin: 12px 0 0;
   padding: 10px 14px; border: 1px solid var(--primary-soft);
   background: linear-gradient(0deg, var(--primary-soft), var(--primary-soft));
   border-radius: 10px;
