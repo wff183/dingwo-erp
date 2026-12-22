@@ -5,6 +5,9 @@
 (() => {
   'use strict';
 
+  // v2.5.0 部署路径前缀：页面挂在 /erp/ 等子路径时由 index.html 注入，根路径部署为空串
+  const APP_BASE = (typeof window !== 'undefined' && window.__ERP_BASE__) || '';
+
   const $ = (sel, root = document) => root.querySelector(sel);
   const $$ = (sel, root = document) => Array.from(root.querySelectorAll(sel));
 
@@ -2364,17 +2367,30 @@
     const docs = bulkDocs(kind);
     if (!cfg || !docs.length) { toast('请先勾选单据', 'error'); return; }
 
-    // 收付款仍走已有的核销表单（支持一次登记、自动核销多张单据）
+    // 收付款：同一单位走原有核销表单；跨多家单位按单位分组，各生成一张收/付款单（v2.4.5）
     if (op === 'receipt' || op === 'pay') {
-      let pid = docs[0] && docs[0][cfg.partner];
-      if (!pid) {
-        const firstName = docs[0] && docs[0][cfg.partnerName];
-        pid = ((state.data.partners || []).find((p) => p.name === firstName) || {}).id || '';
+      const pKey = cfg.partner;
+      const nKey = cfg.partnerName;
+      const resolvePid = (d) => d[pKey] || ((state.data.partners || []).find((p) => p.name === d[nKey]) || {}).id || '';
+      const groups = new Map();
+      docs.forEach((d) => {
+        const pid = resolvePid(d);
+        if (!pid) return;
+        if (!groups.has(pid)) groups.set(pid, { pid, name: d[nKey] || ((state.data.partners || []).find((p) => p.id === pid) || {}).name || pid, docs: [] });
+        groups.get(pid).docs.push(d);
+      });
+      if (!groups.size) { toast('所选单据缺少往来单位信息', 'error'); return; }
+      if (groups.size === 1) {
+        const g = [...groups.values()][0];
+        openReceiptForm(op === 'receipt' ? 'receipt' : 'payment', { partnerId: g.pid, billIds: g.docs.map((d) => d.id) });
+        return;
       }
-      if (docs.some((d) => (d[cfg.partner] || (state.data.partners || []).find((p) => p.name === d[cfg.partnerName])?.id) !== pid)) {
-        toast(`只能对同一${cfg.label === '出货单' ? '客户' : '供应商'}批量操作`, 'error'); return;
-      }
-      openReceiptForm(op === 'receipt' ? 'receipt' : 'payment', { partnerId: pid, billIds: docs.map((d) => d.id) });
+      const list = [...groups.values()].map((g) => {
+        const openDocs = g.docs.filter((d) => n(d.outstanding) > 0.009);
+        return { ...g, docs: openDocs, total: round2(openDocs.reduce((sum, d) => sum + n(d.outstanding), 0)) };
+      }).filter((g) => g.docs.length && g.total > 0.009);
+      if (!list.length) { toast('所选单据均已结清，无需再' + (op === 'receipt' ? '收款' : '付款'), 'error'); return; }
+      openBulkFundForm(op === 'receipt' ? 'receipt' : 'payment', list);
       return;
     }
 
@@ -2525,6 +2541,75 @@
       return;
     }
   }
+  // v2.4.5 跨单位批量收付款：按往来单位分组，各生成一张收/付款单，核销各自勾选的单据
+  function openBulkFundForm(op, groups) {
+    const isR = op === 'receipt';
+    const totalBills = groups.reduce((sum, g) => sum + g.docs.length, 0);
+    const totalAmt = round2(groups.reduce((sum, g) => sum + g.total, 0));
+    const rows = groups.map((g) => `<label class="bfg-row">
+        <input type="checkbox" class="bfg-check" data-pid="${esc(g.pid)}" data-name="${esc(g.name)}" data-bill-ids="${g.docs.map((d) => esc(d.id)).join(',')}" data-amount="${g.total.toFixed(2)}" checked>
+        <span class="bfg-name">${esc(g.name)}</span>
+        <span class="bfg-count">${g.docs.length} 张${isR ? '出库单' : '进货单'}</span>
+        <span class="bfg-total">${money(g.total)}</span>
+      </label>`).join('');
+    openContentModal({
+      title: isR ? '批量收款' : '批量付款',
+      subtitle: `已选 ${totalBills} 张单据 · 涉及 ${groups.length} 家${isR ? '客户' : '供应商'}`,
+      size: 'md',
+      body: `<div class="notice">${icon('spark')}<span>按往来单位分组：每家各生成一张${isR ? '收款单' : '付款单'}，分别核销各自勾选的单据，合计 <b>${money(totalAmt)}</b>。可取消勾选不需要的单位。</span></div>
+        <div class="bulk-fund-groups">${rows}</div>
+        <div class="form-grid" style="margin-top:12px">
+          <div class="field"><label>${isR ? '收款' : '付款'}日期</label><input id="bulkFundDate" type="date" value="${esc(localISO())}"></div>
+          <div class="field"><label>结算方式</label><select id="bulkFundMethod">${PAY_METHODS.map((m) => `<option>${m}</option>`).join('')}</select></div>
+          <div class="field span2"><label>结算账户</label>${fundAccountOptionsHTML()}</div>
+          <div class="field span2"><label>备注</label><textarea id="bulkFundRemark" placeholder="选填">批量${isR ? '收款' : '付款'}</textarea></div>
+        </div>`,
+      footer: `<button class="btn" data-action="close-modal">取消</button><button class="btn primary" data-action="confirm-bulk-fund" data-op="${op}">${icon('check')} 生成${isR ? '收款' : '付款'}单</button>`,
+    });
+  }
+
+  async function confirmBulkFund() {
+    const root = $('#modalRoot');
+    if (!root) return;
+    const btn = root.querySelector('[data-action="confirm-bulk-fund"]');
+    const op = btn && btn.dataset.op === 'receipt' ? 'receipt' : 'payment';
+    const isR = op === 'receipt';
+    const checks = [...root.querySelectorAll('.bfg-check:checked')];
+    if (!checks.length) return toast(`请至少勾选一家${isR ? '客户' : '供应商'}`, 'error');
+    const dateEl = root.querySelector('#bulkFundDate');
+    const methodEl = root.querySelector('#bulkFundMethod');
+    const accEl = root.querySelector('select[name="accountId"]');
+    const remarkEl = root.querySelector('#bulkFundRemark');
+    const date = dateEl && dateEl.value ? dateEl.value : localISO();
+    const method = methodEl && methodEl.value ? methodEl.value : '银行转账';
+    const accountId = accEl ? accEl.value : '';
+    const remark = remarkEl ? String(remarkEl.value || '').trim() : '';
+    const groups = checks.map((c) => ({
+      pid: c.dataset.pid, name: c.dataset.name || c.dataset.pid,
+      amount: n(c.dataset.amount),
+      billIds: String(c.dataset.billIds || '').split(',').filter(Boolean),
+    })).filter((g) => g.pid && g.amount > 0.009 && g.billIds.length);
+    if (!groups.length) return toast('所选单位没有可核销的未结单据', 'error');
+    let done = 0; const failed = []; const nos = [];
+    for (const g of groups) {
+      try {
+        const doc = await api(isR ? '/api/receipts' : '/api/payments', {
+          method: 'POST',
+          body: { partnerId: g.pid, amount: g.amount, date, method, accountId, billIds: g.billIds, remark: remark || undefined },
+        });
+        done++;
+        if (doc && doc.no) nos.push(doc.no);
+      } catch (e) {
+        failed.push(`${g.name}${e && e.error ? '（' + e.error + '）' : ''}`);
+      }
+    }
+    closeModal();
+    state.bulk = new Set();
+    resetListToLatest(isR ? 'receipts' : 'payments');
+    await refreshData();
+    toast(`已生成 ${done} 张${isR ? '收款' : '付款'}单${done && nos.length ? `（${nos.slice(0, 3).join('、')}${nos.length > 3 ? ' 等' : ''}）` : ''}${failed.length ? `，失败 ${failed.length}：${failed.slice(0, 2).join('、')}` : ''}`, failed.length && !done ? 'error' : 'success');
+  }
+
   function bulkBarHTML(kind) {
     const cfg = BULK_CONFIG[kind];
     const docs = bulkDocs(kind);
@@ -2532,9 +2617,9 @@
     const pid = docs[0] && docs[0][cfg.partner];
     const pname = docs[0] && docs[0][cfg.partnerName];
     const mixed = docs.some((d) => d[cfg.partner] !== pid);
-    // 仅「审核 / 删除」允许跨公司；收付款、开票要求同一往来单位
+    // 跨单位：审核 / 删除可跨单位；收付款按单位分组各生成一单；开票、下推、反审核仍要求同一往来单位
     const sameCompany = !mixed;
-    const crossOps = cfg.ops.filter((o) => o === 'audit' || o === 'delete');
+    const crossOps = cfg.ops.filter((o) => o === 'audit' || o === 'delete' || o === 'pay' || o === 'receipt');
     const ops = sameCompany ? cfg.ops : crossOps;
     let buttons = '';
     for (const op of ops) {
@@ -2543,7 +2628,7 @@
       const cls = op === 'delete' ? 'danger' : (op === 'unapprove' ? '' : 'primary');
       buttons += `<button class="btn sm ${cls}" data-action="bulk-op" data-op="${op}">${icon(BULK_OP_ICON[op] || 'check')} ${label}</button>`;
     }
-    const crossLabels = crossOps.map((o) => ({ audit: '审核', delete: '删除' })[o]).filter(Boolean);
+    const crossLabels = crossOps.map((o) => ({ audit: '审核', delete: '删除', pay: '付款', receipt: '收款' })[o]).filter(Boolean);
     const crossTip = crossLabels.length ? `仅可批量${crossLabels.join(' / ')}` : '无可批量操作';
     return `<div class="bulk-bar">
       <span class="bulk-count">已选 <b>${docs.length}</b> ${cfg.label}</span>
@@ -5633,7 +5718,7 @@
               <div class="card-body">
                 <div class="form-grid settings-form">
                   <div class="field span2"><label>回调 URL（填到企业微信后台）</label>
-                    <input value="${esc(origin + '/api/bot/wecom/event')}" readonly>
+                    <input value="${esc(origin + APP_BASE + '/api/bot/wecom/event')}" readonly>
                     <p class="field-hint">必须填完整地址。截图里只填根域名不够，要带 <code>/api/bot/wecom/event</code></p></div>
                   <div class="field"><label>Token（企微后台提供）</label>
                     <input name="wecomCallbackToken" type="text" autocomplete="off" value="${esc(wc.callbackToken || '')}" placeholder="企微页面「随机获取」生成">
@@ -5701,7 +5786,7 @@
                   <div class="field"><label>Verification Token</label><input name="feishuVerificationToken" type="password" autocomplete="new-password" placeholder="${hint(fs.hasVerificationToken, '已配置')}"></div>
                   <div class="field"><label>Encrypt Key</label><input name="feishuEncryptKey" type="password" autocomplete="new-password" placeholder="${hint(fs.hasEncryptKey, '已配置')}"></div>
                   <div class="field span2"><label>事件订阅地址</label>
-                    <input value="${esc(origin + '/api/bot/feishu/event')}" readonly>
+                    <input value="${esc(origin + APP_BASE + '/api/bot/feishu/event')}" readonly>
                     <p class="field-hint">订阅方式选「将事件发送至开发者服务器」；事件添加「接收消息 im.message.receive_v1」</p></div>
                 </div>
               </div>
@@ -5979,7 +6064,7 @@
       ${pageHead('问题与建议', '使用感受、功能建议与问题反馈，欢迎扫码直接联系作者')}
       <div class="contact-grid">
         <section class="card contact-card">
-          <div class="contact-qr"><img src="${CONTACT.qr}" alt="微信二维码"></div>
+          <div class="contact-qr"><img src="${APP_BASE}${CONTACT.qr}" alt="微信二维码"></div>
           <div class="contact-main">
             <span class="eyebrow">微信扫码添加</span>
             <h3>${esc(CONTACT.name)}</h3>
@@ -6692,7 +6777,7 @@
       <div class="import-mode" id="importModeTabs">
         <button class="on" data-import-mode="text">${icon('edit')} 文字识别</button>
         <button data-import-mode="excel">${icon('upload')} Excel / CSV</button>
-        <a class="import-template" id="importTemplate" href="/api/import/template?kind=partners&token=${encodeURIComponent(readToken())}" download>${icon('doc')} 下载模板</a>
+        <a class="import-template" id="importTemplate" href="${APP_BASE}/api/import/template?kind=partners&token=${encodeURIComponent(readToken())}" download>${icon('doc')} 下载模板</a>
       </div>
       <div id="importFields"></div>
       <div id="importPreview" class="import-preview"></div>`;
@@ -11759,6 +11844,9 @@
       case 'bulk-op':
         await runBulkOp(el.dataset.op);
         break;
+      case 'confirm-bulk-fund':
+        await confirmBulkFund();
+        break;
       case 'approve-doc':
         await approveDoc(el.dataset.kind, el.dataset.id);
         break;
@@ -13252,7 +13340,7 @@
     const useQr = cloud && state.qrEnabled && !state.isWechat;
     const oneTap = cloud && state.wechatEnabled && state.isWechat;
     const wechatBlock = oneTap
-      ? `<div class="wechat-login-box"><a class="btn wechat-login" href="/api/auth/wechat/start">${icon('wechat')} 微信一键登录</a><div class="login-divider"><span>或使用账号密码</span></div></div>`
+      ? `<div class="wechat-login-box"><a class="btn wechat-login" href="${APP_BASE}/api/auth/wechat/start">${icon('wechat')} 微信一键登录</a><div class="login-divider"><span>或使用账号密码</span></div></div>`
       : '';
     const qrTabs = useQr
       ? `<div class="login-tabs">
