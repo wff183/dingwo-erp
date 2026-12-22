@@ -2313,16 +2313,22 @@
   }
 
   // v1.8.14 统一批量配置：list=数据集合, partner=公司字段, label=单据称呼, ops=可用操作
+  // v2.4.4 批量操作与单条操作对齐：同单位下可选单条具备的全部可批处理操作
   const BULK_CONFIG = {
-    purchase: { list: () => state.data.purchases, partner: 'supplierId', partnerName: 'supplierName', label: '进货单', ops: ['audit', 'invoice', 'pay', 'delete'] },
-    sale:      { list: () => state.data.sales,      partner: 'customerId', partnerName: 'customerName', label: '出货单', ops: ['audit', 'invoice', 'receipt', 'delete'] },
-    order:     { list: () => state.data.orders || [], partner: 'customerId', partnerName: 'customerName', label: '订货单', ops: ['delete'] },
+    purchase: { list: () => state.data.purchases, partner: 'supplierId', partnerName: 'supplierName', label: '进货单', ops: ['audit', 'unapprove', 'convert', 'invoice', 'pay', 'delete'] },
+    sale:      { list: () => state.data.sales,      partner: 'customerId', partnerName: 'customerName', label: '出货单', ops: ['audit', 'unapprove', 'invoice', 'receipt', 'delete'] },
+    order:     { list: () => state.data.orders || [], partner: 'customerId', partnerName: 'customerName', label: '订货单', ops: ['convert', 'delete'] },
     receipt:   { list: () => state.data.receipts,  partner: 'partnerId', partnerName: 'partnerName', label: '收款单', ops: ['delete'] },
     payment:   { list: () => state.data.payments,  partner: 'partnerId', partnerName: 'partnerName', label: '付款单', ops: ['delete'] },
     invoice:   { list: () => state.data.invoices,  partner: 'partnerId', partnerName: 'partnerName', label: '发票', ops: ['delete'] },
     settlement:{ list: () => state.data.serviceSettlements || [], partner: 'partnerId', partnerName: 'partnerName', label: '结算', ops: ['delete'] },
   };
-  const BULK_OP_LABEL = { audit: '批量审核', invoice: '批量开票', pay: '批量付款', receipt: '批量收款', delete: '批量删除' };
+  const BULK_OP_LABEL = { audit: '批量审核', unapprove: '批量反审核', convert: '批量下推出库', invoice: '批量开票', pay: '批量付款', receipt: '批量收款', delete: '批量删除' };
+  const BULK_OP_ICON = { audit: 'check', unapprove: 'refresh', convert: 'truck', invoice: 'doc', pay: 'wallet', receipt: 'wallet', delete: 'trash' };
+  function bulkOpLabel(op, kind) {
+    if (op === 'convert' && kind === 'order') return '批量生成出库单';
+    return BULK_OP_LABEL[op] || '';
+  }
   function bulkDocs(kind) {
     const cfg = BULK_CONFIG[kind];
     if (!cfg) return [];
@@ -2376,6 +2382,75 @@
     const pid = docs[0] && docs[0][cfg.partner];
     if (op === 'invoice' && docs.some((d) => d[cfg.partner] !== pid)) {
       toast('批量开票只能对同一往来单位的单据操作', 'error'); return;
+    }
+
+    // v2.4.4 批量反审核（与单条「反审核」同口径）
+    if (op === 'unapprove') {
+      if (kind !== 'purchase' && kind !== 'sale') { toast('该类单据不支持反审核', 'error'); return; }
+      const targets = docs.filter((d) => d.canUnapprove);
+      const ignored = docs.length - targets.length;
+      if (!targets.length) { toast('所选单据当前都不能反审核', 'error'); return; }
+      const ok = await confirmDialog({
+        title: '批量反审核',
+        message: `将把 ${targets.length} 张${cfg.label}退回草稿并冲回库存/往来${ignored ? `（另有 ${ignored} 张不可反审核已跳过）` : ''}。反审核后可修改，完成后需重新审核。确认继续吗？`,
+        confirmText: `反审核 ${targets.length} 张`, danger: true,
+      });
+      if (!ok) return;
+      const apiBase = kind === 'purchase' ? 'purchases' : 'sales';
+      let done = 0; const failed = [];
+      for (const d of targets) {
+        try { await api(`/api/${apiBase}/${d.id}/unapprove`, { method: 'POST', body: {} }); done++; }
+        catch (e) { failed.push(`${d.no}${e && e.error ? '（' + e.error + '）' : ''}`); }
+      }
+      state.bulk = new Set();
+      await refreshData();
+      toast(`已反审核 ${done} 张${ignored ? `，${ignored} 张已跳过` : ''}${failed.length ? `，失败 ${failed.length}：${failed.slice(0, 2).join('、')}` : ''}`, failed.length && !done ? 'error' : 'success');
+      return;
+    }
+
+    // v2.4.4 批量下推 / 批量生成出库单（与单条「下推出库 / 生成出库单」同口径）
+    if (op === 'convert') {
+      if (kind === 'order') {
+        const targets = docs.filter((d) => d.status !== 'converted' && !d.convertedSaleId);
+        const ignored = docs.length - targets.length;
+        if (!targets.length) { toast('所选订货单都已转出库单', 'error'); return; }
+        const ok = await confirmDialog({
+          title: '批量生成出库单',
+          message: `将按 ${targets.length} 张订货单的商品、数量、型号、价格和收件信息各生成一张出库草稿${ignored ? `（另有 ${ignored} 张已转出库已跳过）` : ''}，不会重复扣库存。确认继续吗？`,
+          confirmText: `生成 ${targets.length} 张出库单`,
+        });
+        if (!ok) return;
+        let done = 0; const failed = []; const nos = [];
+        for (const d of targets) {
+          try {
+            const res = await api(`/api/orders/${encodeURIComponent(d.id)}/convert`, { method: 'POST', body: {} });
+            done++;
+            if (res && res.sale && res.sale.no) nos.push(res.sale.no);
+          } catch (e) { failed.push(`${d.no}${e && e.error ? '（' + e.error + '）' : ''}`); }
+        }
+        state.bulk = new Set();
+        await refreshData();
+        toast(`已生成 ${done} 张出库单${done && nos.length ? `（${nos.slice(0, 3).join('、')}${nos.length > 3 ? ' 等' : ''}）` : ''}${ignored ? `，${ignored} 张已跳过` : ''}${failed.length ? `，失败 ${failed.length}：${failed.slice(0, 2).join('、')}` : ''}`, failed.length && !done ? 'error' : 'success');
+        return;
+      }
+      if (kind === 'purchase') {
+        const targets = docs.filter((d) => d.canConvert !== false);
+        const ignored = docs.length - targets.length;
+        if (!targets.length) { toast('所选进货单都已下推出库', 'error'); return; }
+        openContentModal({
+          title: '批量下推出库单',
+          subtitle: `已选 ${targets.length} 张进货单 · 统一选择客户`,
+          body: `<div class="form-grid">
+              <div class="field"><label>客户 <em>*</em></label>${partnerPickerHTML('customer', '')}</div>
+              <div class="field"><label>出库日期</label><input name="saleDate" type="date" value="${esc(localISO())}"></div>
+            </div>
+            <div class="notice">${icon('spark')}<span>将为所选 ${targets.length} 张进货单各生成一张出库草稿${ignored ? `（${ignored} 张已下推会自动跳过）` : ''}；取消不会产生任何单据。</span></div>`,
+          footer: `<button class="btn" data-action="close-modal">取消</button><button class="btn primary" data-action="confirm-bulk-convert-purchase">${icon('truck')} 生成 ${targets.length} 张出库单</button>`,
+        });
+        return;
+      }
+      toast('该类单据不支持下推', 'error');
+      return;
     }
 
     if (op === 'delete') {
@@ -2459,23 +2534,20 @@
     const mixed = docs.some((d) => d[cfg.partner] !== pid);
     // 仅「审核 / 删除」允许跨公司；收付款、开票要求同一往来单位
     const sameCompany = !mixed;
+    const crossOps = cfg.ops.filter((o) => o === 'audit' || o === 'delete');
+    const ops = sameCompany ? cfg.ops : crossOps;
     let buttons = '';
-    if (sameCompany) {
-      for (const op of cfg.ops) {
-        if (!BULK_OP_LABEL[op]) continue;
-        const cls = op === 'delete' ? 'danger' : (op === 'audit' || op === 'invoice' || op === 'receipt' || op === 'pay' ? 'primary' : '');
-        buttons += `<button class="btn sm ${cls}" data-action="bulk-op" data-op="${op}">${icon(op === 'delete' ? 'trash' : 'check')} ${BULK_OP_LABEL[op]}</button>`;
-      }
-    } else {
-      const cross = cfg.ops.filter((o) => o === 'audit' || o === 'delete');
-      for (const op of cross) {
-        const cls = op === 'delete' ? 'danger' : 'primary';
-        buttons += `<button class="btn sm ${cls}" data-action="bulk-op" data-op="${op}">${icon(op === 'delete' ? 'trash' : 'check')} ${BULK_OP_LABEL[op]}</button>`;
-      }
+    for (const op of ops) {
+      const label = bulkOpLabel(op, kind);
+      if (!label) continue;
+      const cls = op === 'delete' ? 'danger' : (op === 'unapprove' ? '' : 'primary');
+      buttons += `<button class="btn sm ${cls}" data-action="bulk-op" data-op="${op}">${icon(BULK_OP_ICON[op] || 'check')} ${label}</button>`;
     }
+    const crossLabels = crossOps.map((o) => ({ audit: '审核', delete: '删除' })[o]).filter(Boolean);
+    const crossTip = crossLabels.length ? `仅可批量${crossLabels.join(' / ')}` : '无可批量操作';
     return `<div class="bulk-bar">
       <span class="bulk-count">已选 <b>${docs.length}</b> ${cfg.label}</span>
-      <span class="muted tiny">${sameCompany ? `同一${pname || '往来单位'} · 可直接批量操作` : '已跨多家单位 · 仅可批量审核 / 删除'}</span>
+      <span class="muted tiny">${sameCompany ? `同一${pname || '往来单位'} · 可直接批量操作` : `已跨多家单位 · ${crossTip}`}</span>
       <div class="spacer"></div>
       ${buttons}
       <button class="btn sm ghost" data-action="bulk-clear">取消选择</button>
@@ -3165,6 +3237,31 @@
     } catch (err) {
       toast(err.message || '下推失败', 'error');
     }
+  }
+
+  // v2.4.4 批量下推出库：统一客户与日期，逐张按单条相同接口生成出库草稿
+  async function confirmBulkConvertPurchase() {
+    const root = $('#modalRoot');
+    const customerId = root && root.querySelector('[name="partnerId"]') ? root.querySelector('[name="partnerId"]').value : '';
+    const date = root && root.querySelector('input[name="saleDate"]') ? root.querySelector('input[name="saleDate"]').value : '';
+    if (!customerId) return toast('请选择客户后再生成出库单', 'error');
+    const targets = bulkDocs('purchase').filter((d) => d.canConvert !== false);
+    if (!targets.length) { closeModal(); state.bulk = new Set(); render(); return toast('所选进货单都已下推出库', 'error'); }
+    let done = 0; const failed = []; const nos = [];
+    for (const d of targets) {
+      try {
+        const res = await api(`/api/purchases/${encodeURIComponent(d.id)}/convert-to-sale`, {
+          method: 'POST',
+          body: { customerId, date },
+        });
+        done++;
+        if (res && res.sale && res.sale.no) nos.push(res.sale.no);
+      } catch (e) { failed.push(`${d.no}${e && e.error ? '（' + e.error + '）' : ''}`); }
+    }
+    closeModal();
+    state.bulk = new Set();
+    await refreshData();
+    toast(`已生成 ${done} 张出库草稿${done && nos.length ? `（${nos.slice(0, 3).join('、')}${nos.length > 3 ? ' 等' : ''}）` : ''}${failed.length ? `，失败 ${failed.length}：${failed.slice(0, 2).join('、')}` : ''}`, failed.length && !done ? 'error' : 'success');
   }
 
 
@@ -11690,6 +11787,9 @@
         break;
       case 'confirm-convert-purchase':
         await confirmConvertPurchase(el.dataset.id);
+        break;
+      case 'confirm-bulk-convert-purchase':
+        await confirmBulkConvertPurchase();
         break;
       case 'open-prepay-allocate':
         openPrepayAllocate(el.dataset.id);
